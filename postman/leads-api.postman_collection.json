@@ -1,0 +1,605 @@
+{
+  "info": {
+    "name": "Real Estate Leads API",
+    "description": "Use a private local value for api_key and the origin for base_url, with no trailing slash. Run the requests in order to capture lead_id and exercise intentional failures. Change fixture_phone to another fictional +141655501xx number before repeating Create on the same database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "x-api-key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{api_key}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "api_key",
+      "value": ""
+    },
+    {
+      "key": "lead_id",
+      "value": ""
+    },
+    {
+      "key": "fixture_phone",
+      "value": "+14165550123"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create lead",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Successful response\", () => {",
+              "  pm.expect(payload.success).to.eql(true);",
+              "});",
+              "pm.test(\"New lead and location\", () => {",
+              "  pm.expect(payload.data.status).to.eql(\"new\");",
+              "  pm.expect(payload.data.phone).to.eql(pm.variables.get(\"fixture_phone\"));",
+              "  pm.expect(pm.response.headers.get(\"Location\")).to.eql(`/api/leads/${payload.data.id}`);",
+              "});",
+              "if (pm.response.code === 201 && payload.data?.id) {",
+              "  pm.collectionVariables.set(\"lead_id\", payload.data.id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/leads",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Morgan Lee\",\n  \"phone\": \"{{fixture_phone}}\",\n  \"email\": \"morgan@example.com\",\n  \"source\": \"website\",\n  \"budget\": 750000,\n  \"looking_for\": \"Three-bedroom home in Brampton\",\n  \"notes\": \"Prefers a weekend viewing.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "List leads",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Successful response\", () => {",
+              "  pm.expect(payload.success).to.eql(true);",
+              "});",
+              "pm.test(\"List and pagination metadata\", () => {",
+              "  pm.expect(payload.data).to.be.an(\"array\");",
+              "  const { page, limit, total, totalPages } = payload.pagination;",
+              "  pm.expect(totalPages).to.eql(Math.ceil(total / limit));",
+              "  pm.expect(payload.pagination.hasNextPage).to.eql(page < totalPages);",
+              "  pm.expect(payload.pagination.hasPreviousPage).to.eql(page > 1 && totalPages > 0);",
+              "  pm.expect(page).to.eql(1);",
+              "  pm.expect(limit).to.eql(20);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/leads"
+      }
+    },
+    {
+      "name": "Filter by status",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Successful response\", () => {",
+              "  pm.expect(payload.success).to.eql(true);",
+              "});",
+              "pm.test(\"List and pagination metadata\", () => {",
+              "  pm.expect(payload.data).to.be.an(\"array\");",
+              "  const { page, limit, total, totalPages } = payload.pagination;",
+              "  pm.expect(totalPages).to.eql(Math.ceil(total / limit));",
+              "  pm.expect(payload.pagination.hasNextPage).to.eql(page < totalPages);",
+              "  pm.expect(payload.pagination.hasPreviousPage).to.eql(page > 1 && totalPages > 0);",
+              "  payload.data.forEach((lead) => pm.expect(lead.status).to.eql(\"new\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/leads?status=new"
+      }
+    },
+    {
+      "name": "Filter by source",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Successful response\", () => {",
+              "  pm.expect(payload.success).to.eql(true);",
+              "});",
+              "pm.test(\"List and pagination metadata\", () => {",
+              "  pm.expect(payload.data).to.be.an(\"array\");",
+              "  const { page, limit, total, totalPages } = payload.pagination;",
+              "  pm.expect(totalPages).to.eql(Math.ceil(total / limit));",
+              "  pm.expect(payload.pagination.hasNextPage).to.eql(page < totalPages);",
+              "  pm.expect(payload.pagination.hasPreviousPage).to.eql(page > 1 && totalPages > 0);",
+              "  payload.data.forEach((lead) => pm.expect(lead.source).to.eql(\"website\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/leads?source=website"
+      }
+    },
+    {
+      "name": "Combine filters",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Successful response\", () => {",
+              "  pm.expect(payload.success).to.eql(true);",
+              "});",
+              "pm.test(\"List and pagination metadata\", () => {",
+              "  pm.expect(payload.data).to.be.an(\"array\");",
+              "  const { page, limit, total, totalPages } = payload.pagination;",
+              "  pm.expect(totalPages).to.eql(Math.ceil(total / limit));",
+              "  pm.expect(payload.pagination.hasNextPage).to.eql(page < totalPages);",
+              "  pm.expect(payload.pagination.hasPreviousPage).to.eql(page > 1 && totalPages > 0);",
+              "  payload.data.forEach((lead) => {",
+              "    pm.expect(lead.status).to.eql(\"new\");",
+              "    pm.expect(lead.source).to.eql(\"website\");",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/leads?status=new&source=website"
+      }
+    },
+    {
+      "name": "List page two",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Successful response\", () => {",
+              "  pm.expect(payload.success).to.eql(true);",
+              "});",
+              "pm.test(\"List and pagination metadata\", () => {",
+              "  pm.expect(payload.data).to.be.an(\"array\");",
+              "  const { page, limit, total, totalPages } = payload.pagination;",
+              "  pm.expect(totalPages).to.eql(Math.ceil(total / limit));",
+              "  pm.expect(payload.pagination.hasNextPage).to.eql(page < totalPages);",
+              "  pm.expect(payload.pagination.hasPreviousPage).to.eql(page > 1 && totalPages > 0);",
+              "  pm.expect(page).to.eql(2);",
+              "  pm.expect(limit).to.eql(5);",
+              "  pm.expect(payload.data.length).to.be.at.most(limit);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/leads?page=2&limit=5"
+      }
+    },
+    {
+      "name": "Get one lead",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Successful response\", () => {",
+              "  pm.expect(payload.success).to.eql(true);",
+              "});",
+              "pm.test(\"Captured lead\", () => pm.expect(payload.data.id).to.eql(pm.variables.get(\"lead_id\")));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/leads/{{lead_id}}"
+      }
+    },
+    {
+      "name": "Advance status to contacted",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Successful response\", () => {",
+              "  pm.expect(payload.success).to.eql(true);",
+              "});",
+              "pm.test(\"Contacted\", () => pm.expect(payload.data.status).to.eql(\"contacted\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/leads/{{lead_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"contacted\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Append note",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Successful response\", () => {",
+              "  pm.expect(payload.success).to.eql(true);",
+              "});",
+              "pm.test(\"Appended note\", () => pm.expect(payload.data.notes.at(-1).text).to.eql(\"Left a voicemail.\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/leads/{{lead_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"note\": \"Left a voicemail.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Advance status and append note",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Successful response\", () => {",
+              "  pm.expect(payload.success).to.eql(true);",
+              "});",
+              "pm.test(\"Qualified and earlier notes retained\", () => {",
+              "  pm.expect(payload.data.status).to.eql(\"qualified\");",
+              "  const notes = payload.data.notes.map((note) => note.text);",
+              "  pm.expect(notes).to.include(\"Left a voicemail.\");",
+              "  pm.expect(notes.at(-1)).to.eql(\"Confirmed budget and location.\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/leads/{{lead_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"qualified\",\n  \"note\": \"Confirmed budget and location.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Reject a duplicate phone",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const phone = pm.variables.get(\"fixture_phone\");",
+              "const groups = /^\\+1(\\d{3})(\\d{3})(\\d{4})$/.exec(phone);",
+              "if (!groups) throw new Error(\"Set fixture_phone to a fictional Canadian E.164 number.\");",
+              "pm.variables.set(\"fixture_phone_variant\", `(${groups[1]}) ${groups[2]}-${groups[3]}`);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const payload = pm.response.json();",
+              "pm.test(\"DUPLICATE_LEAD\", () => {",
+              "  pm.expect(payload.success).to.eql(false);",
+              "  pm.expect(payload.error.code).to.eql(\"DUPLICATE_LEAD\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/leads",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Morgan Lee\",\n  \"phone\": \"{{fixture_phone_variant}}\",\n  \"source\": \"referral\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Reject an invalid phone",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const payload = pm.response.json();",
+              "pm.test(\"VALIDATION_ERROR\", () => {",
+              "  pm.expect(payload.success).to.eql(false);",
+              "  pm.expect(payload.error.code).to.eql(\"VALIDATION_ERROR\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/leads",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Morgan Lee\",\n  \"phone\": \"123\",\n  \"source\": \"website\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Reject a backward transition",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const payload = pm.response.json();",
+              "pm.test(\"INVALID_STATUS_TRANSITION\", () => {",
+              "  pm.expect(payload.success).to.eql(false);",
+              "  pm.expect(payload.error.code).to.eql(\"INVALID_STATUS_TRANSITION\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/leads/{{lead_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"new\",\n  \"note\": \"This note must be rejected.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Reject missing API key",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "const payload = pm.response.json();",
+              "pm.test(\"UNAUTHORIZED\", () => {",
+              "  pm.expect(payload.success).to.eql(false);",
+              "  pm.expect(payload.error.code).to.eql(\"UNAUTHORIZED\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/leads",
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "Reject invalid API key",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "const payload = pm.response.json();",
+              "pm.test(\"UNAUTHORIZED\", () => {",
+              "  pm.expect(payload.success).to.eql(false);",
+              "  pm.expect(payload.error.code).to.eql(\"UNAUTHORIZED\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-api-key",
+            "value": "intentionally-invalid"
+          }
+        ],
+        "url": "{{base_url}}/api/leads",
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "Reject nonexistent lead",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const payload = pm.response.json();",
+              "pm.test(\"LEAD_NOT_FOUND\", () => {",
+              "  pm.expect(payload.success).to.eql(false);",
+              "  pm.expect(payload.error.code).to.eql(\"LEAD_NOT_FOUND\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/leads/cc654a91-69dd-4ba6-8762-aa3a80ecfda1"
+      }
+    }
+  ]
+}
