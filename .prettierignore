@@ -6,3 +6,4 @@ package-lock.json
 next-env.d.ts
 .assessment-preview/
 .submission/
+.db-verification/
