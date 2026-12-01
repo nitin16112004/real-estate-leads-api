@@ -25,7 +25,7 @@ The dedicated suite exercises actual database constraints, permissions and concu
 
 Import the [Leads API collection](../postman/leads-api.postman_collection.json). Set `base_url` to the origin, such as `http://localhost:3000`. Set `api_key` in a private local environment value. Run the requests in collection order, or run Create first to populate `lead_id`. The negative duplicate request uses a different formatting of the same fixture phone.
 
-Set `fixture_phone` to a fresh fictional `+141655501xx` number before repeating the full run on the same database. Initial status is `new`; the first status update advances it to `contacted` and the combined update advances it to `qualified`. Requests include response assertions. See [Postman variables](https://learning.postman.com/latest-v-12/docs/use/send-requests/variables/variables).
+Set `fixture_phone` to a fresh fictional `+141655501xx` number before repeating the full run on the same database. The first status update advances the lead from `new` to `contacted`. The combined update advances it to `qualified`. Requests include response assertions. See [Postman variables](https://learning.postman.com/latest-v-12/docs/use/send-requests/variables/variables).
 
 ## Verification status
 
