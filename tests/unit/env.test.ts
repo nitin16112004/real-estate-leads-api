@@ -37,6 +37,13 @@ describe('runtime configuration', () => {
     );
   });
 
+  it('rejects the placeholder Supabase project URL', () => {
+    vi.stubEnv('SUPABASE_URL', 'https://your-project.supabase.co/');
+    expect(() => getEnv()).toThrow(
+      expect.objectContaining({ variables: ['SUPABASE_URL'] }),
+    );
+  });
+
   it('refuses a public Supabase key and a non-local HTTP URL', () => {
     vi.stubEnv(
       'SUPABASE_SERVICE_ROLE_KEY',

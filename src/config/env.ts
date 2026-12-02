@@ -12,8 +12,9 @@ const envSchema = z.object({
     .refine((value) => {
       const url = new URL(value);
       return (
-        url.protocol === 'https:' ||
-        ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+        url.hostname !== 'your-project.supabase.co' &&
+        (url.protocol === 'https:' ||
+          ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
       );
     }),
   SUPABASE_SERVICE_ROLE_KEY: z.string().refine((key) => {
