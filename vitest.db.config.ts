@@ -6,7 +6,7 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   test: {
     include: ['tests/database/**/*.test.ts'],
-    env: loadEnv('test', process.cwd(), 'TEST_SUPABASE_'),
+    env: loadEnv('test', process.cwd(), ['SUPABASE_', 'TEST_SUPABASE_']),
     testTimeout: 20_000,
     hookTimeout: 20_000,
   },

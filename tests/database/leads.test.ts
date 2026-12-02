@@ -10,12 +10,19 @@ import {
   vi,
 } from 'vitest';
 import { leadRepository } from '@/repositories/lead.repository';
+import { getEnv } from '@/config/env';
 import type { Database } from '@/types/database.types';
 import type { Lead, LeadInsert } from '@/types/lead.types';
 
-const enabled = process.env.TEST_SUPABASE_DEDICATED === 'true';
-const createdIds = new Set<string>();
+const dedicated = process.env.TEST_SUPABASE_DEDICATED === 'true';
+const isolated = process.env.TEST_SUPABASE_ISOLATED === 'true';
+const enabled = dedicated || isolated;
+const publicKey = isolated
+  ? process.env.SUPABASE_PUBLISHABLE_KEY
+  : process.env.TEST_SUPABASE_PUBLISHABLE_KEY;
+const fixtureName = `Fictional hosted test lead ${randomUUID()}`;
 const usedPhones = new Set<string>();
+let fixturesIssued = false;
 let privileged: SupabaseClient<Database>;
 let publicClient: SupabaseClient<Database>;
 
@@ -26,40 +33,34 @@ function fixture(source: Lead['source'] = 'website'): LeadInsert {
     phone = `+1${areaCodes[randomInt(areaCodes.length)]}555${randomInt(100, 200).toString().padStart(4, '0')}`;
   } while (usedPhones.has(phone));
   usedPhones.add(phone);
-  return { name: 'Fictional lead for database tests', phone, source };
+  fixturesIssued = true;
+  return { name: fixtureName, phone, source };
 }
 
-function track(lead: { id: string } | null) {
-  if (lead) {
-    createdIds.add(lead.id);
-  }
+function create(input = fixture()) {
+  return leadRepository.create(input);
 }
 
-async function create(input = fixture()) {
-  const lead = await leadRepository.create(input);
-  track(lead);
-  return lead;
-}
-
-describe.skipIf(!enabled)('leads against a dedicated Supabase project', () => {
+describe.skipIf(!enabled)('leads against hosted Supabase', () => {
   beforeAll(() => {
-    const {
-      TEST_SUPABASE_URL: url,
-      TEST_SUPABASE_SERVICE_ROLE_KEY: secretKey,
-      TEST_SUPABASE_PUBLISHABLE_KEY: publicKey,
-    } = process.env;
-
-    if (!url || !secretKey || !publicKey) {
-      throw new Error(
-        'Set all three TEST_SUPABASE_* connection values for the dedicated project.',
-      );
+    if (dedicated && isolated) {
+      throw new Error('Choose either dedicated or isolated hosted test mode.');
     }
-    if (url === process.env.SUPABASE_URL) {
+
+    const applicationUrl = process.env.SUPABASE_URL;
+    const url = isolated ? applicationUrl : process.env.TEST_SUPABASE_URL;
+    const secretKey = isolated
+      ? process.env.SUPABASE_SERVICE_ROLE_KEY
+      : process.env.TEST_SUPABASE_SERVICE_ROLE_KEY;
+    if (
+      dedicated &&
+      url?.replace(/\/$/, '') === applicationUrl?.replace(/\/$/, '')
+    ) {
       throw new Error(
         'Use a test project with a different URL from the application project.',
       );
     }
-    if (secretKey === publicKey) {
+    if (publicKey && secretKey === publicKey) {
       throw new Error(
         'Provide distinct privileged and publishable credentials.',
       );
@@ -68,28 +69,52 @@ describe.skipIf(!enabled)('leads against a dedicated Supabase project', () => {
     const options = {
       auth: { autoRefreshToken: false, persistSession: false },
     };
-    privileged = createClient<Database>(url, secretKey, options);
-    publicClient = createClient<Database>(url, publicKey, options);
     vi.stubEnv('SUPABASE_URL', url);
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', secretKey);
     vi.stubEnv('API_KEY', randomUUID());
+    const config = getEnv();
+    privileged = createClient<Database>(
+      config.SUPABASE_URL,
+      config.SUPABASE_SERVICE_ROLE_KEY,
+      options,
+    );
+    if (publicKey) {
+      publicClient = createClient<Database>(
+        config.SUPABASE_URL,
+        publicKey,
+        options,
+      );
+    }
   });
 
   afterEach(async () => {
-    if (createdIds.size === 0) {
-      return;
-    }
+    if (!fixturesIssued) return;
 
-    const { error } = await privileged
+    // Discover only this run's fixtures, even if an insert response was lost.
+    const { data, error: lookupError } = await privileged
       .from('leads')
-      .delete()
-      .in('id', [...createdIds]);
-    if (error) {
+      .select('id')
+      .eq('name', fixtureName);
+    if (lookupError) {
       throw new Error(
-        `Lead fixture cleanup failed with database code ${error.code}.`,
+        `Lead fixture lookup failed with database code ${lookupError.code}.`,
       );
     }
-    createdIds.clear();
+    if (data.length) {
+      const { data: deleted, error } = await privileged
+        .from('leads')
+        .delete()
+        .in(
+          'id',
+          data.map(({ id }) => id),
+        )
+        .eq('name', fixtureName)
+        .select('id');
+      if (error || deleted.length !== data.length) {
+        throw new Error('Could not confirm removal of all lead fixtures.');
+      }
+    }
+    fixturesIssued = false;
   });
 
   afterAll(() => {
@@ -109,28 +134,25 @@ describe.skipIf(!enabled)('leads against a dedicated Supabase project', () => {
     });
     expect(lead.updated_at).toBe(lead.created_at);
 
-    const { data: invalidBudget, error: budgetError } = await privileged
+    const { error: budgetError } = await privileged
       .from('leads')
       .insert({ ...fixture(), budget: -1 })
       .select('id')
       .maybeSingle();
-    track(invalidBudget);
     expect(budgetError?.code).toBe('23514');
 
-    const { data: invalidPhone, error: phoneError } = await privileged
+    const { error: phoneError } = await privileged
       .from('leads')
       .insert({ ...fixture(), phone: '4165550199' })
       .select('id')
       .maybeSingle();
-    track(invalidPhone);
     expect(phoneError?.code).toBe('23514');
 
-    const { data: invalidNotes, error: notesError } = await privileged
+    const { error: notesError } = await privileged
       .from('leads')
       .insert({ ...fixture(), notes: {} as Lead['notes'] })
       .select('id')
       .maybeSingle();
-    track(invalidNotes);
     expect(notesError?.code).toBe('23514');
   });
 
@@ -176,7 +198,10 @@ describe.skipIf(!enabled)('leads against a dedicated Supabase project', () => {
         status: 'contacted',
         note: 'Contacted',
       }),
-      leadRepository.update(lead.id, { status: 'closed_lost', note: 'Closed' }),
+      leadRepository.update(lead.id, {
+        status: 'closed_lost',
+        note: 'Closed',
+      }),
     ]);
 
     const updated = await leadRepository.get(lead.id);
@@ -215,14 +240,18 @@ describe.skipIf(!enabled)('leads against a dedicated Supabase project', () => {
 
   it('uses the ID tie-breaker and keeps the exact filtered count on empty pages', async () => {
     const filters = { source: 'referral', status: 'new' } as const;
-    const before = await leadRepository.list({ ...filters, page: 1, limit: 2 });
+    const before = await leadRepository.list({
+      ...filters,
+      page: 1,
+      limit: 2,
+    });
     const createdAt = '2199-01-01T00:00:00.000Z';
     const { data, error } = await privileged
       .from('leads')
       .insert([
-        { ...fixture(filters.source), created_at: createdAt },
-        { ...fixture(filters.source), created_at: createdAt },
-        { ...fixture('website'), created_at: createdAt },
+        { ...fixture(filters.source), created_at: createdAt, status: 'new' },
+        { ...fixture(filters.source), created_at: createdAt, status: 'new' },
+        { ...fixture('website'), created_at: createdAt, status: 'new' },
         {
           ...fixture(filters.source),
           created_at: createdAt,
@@ -230,7 +259,6 @@ describe.skipIf(!enabled)('leads against a dedicated Supabase project', () => {
         },
       ])
       .select();
-    data?.forEach(track);
     expect(error).toBeNull();
     const matchingIds = data
       ?.filter(
@@ -241,7 +269,11 @@ describe.skipIf(!enabled)('leads against a dedicated Supabase project', () => {
       .sort()
       .reverse();
 
-    const first = await leadRepository.list({ ...filters, page: 1, limit: 2 });
+    const first = await leadRepository.list({
+      ...filters,
+      page: 1,
+      limit: 2,
+    });
     expect(first.leads.map(({ id }) => id)).toEqual(matchingIds);
     expect(first.total).toBe(before.total + 2);
     await expect(
@@ -253,32 +285,47 @@ describe.skipIf(!enabled)('leads against a dedicated Supabase project', () => {
     ).resolves.toEqual({ leads: [], total: first.total });
   });
 
-  it('denies public reads, writes and calls to both protected database functions', async () => {
-    const lead = await create();
-    const [read, insert, list, update] = await Promise.all([
-      publicClient.from('leads').select('id').eq('id', lead.id),
-      publicClient.from('leads').insert(fixture()).select('id').maybeSingle(),
-      publicClient
-        .rpc('list_leads', {
-          p_offset: 0,
-          p_limit: 1,
-          p_status: null,
-          p_source: null,
-        })
-        .single(),
-      publicClient.rpc('update_lead', {
-        p_id: lead.id,
-        p_status: 'contacted',
-        p_note: null,
-      }),
-    ]);
+  it.skipIf(!publicKey)(
+    'denies public reads, writes and calls to both protected database functions',
+    async () => {
+      const authSettings = await fetch(
+        new URL('/auth/v1/settings', getEnv().SUPABASE_URL),
+        {
+          headers: { apikey: publicKey! },
+          redirect: 'error',
+          signal: AbortSignal.timeout(8000),
+        },
+      );
+      await authSettings.body?.cancel();
+      expect(
+        authSettings.status,
+        'The publishable key must be accepted by the gateway',
+      ).toBe(200);
+      const lead = await create();
+      const [read, insert, list, update] = await Promise.all([
+        publicClient.from('leads').select('id').eq('id', lead.id),
+        publicClient.from('leads').insert(fixture()).select('id').maybeSingle(),
+        publicClient
+          .rpc('list_leads', {
+            p_offset: 0,
+            p_limit: 1,
+            p_status: null,
+            p_source: null,
+          })
+          .single(),
+        publicClient.rpc('update_lead', {
+          p_id: lead.id,
+          p_status: 'contacted',
+          p_note: null,
+        }),
+      ]);
 
-    track(insert.data);
-    for (const response of [read, insert, list, update]) {
-      expect([401, 403, 404]).toContain(response.status);
-      expect(response.data).toBeNull();
-      expect(response.error).not.toBeNull();
-    }
-    expect(await leadRepository.get(lead.id)).toEqual(lead);
-  });
+      for (const response of [read, insert, list, update]) {
+        expect([401, 403]).toContain(response.status);
+        expect(response.data).toBeNull();
+        expect(response.error?.code).toBe('42501');
+      }
+      expect(await leadRepository.get(lead.id)).toEqual(lead);
+    },
+  );
 });
