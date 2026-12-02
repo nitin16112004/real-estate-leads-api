@@ -49,4 +49,4 @@ For Postman, import the collection and select the production environment when te
 - Offset pagination gives clients simple page numbers and an exact filtered count. It sorts by creation time then ID, both descending. Cursor pagination would improve deep-page reads at larger scales. Per-agent authentication, distributed rate limiting, and a dedicated notes table are natural next steps.
 - OpenAI Codex assisted with implementation, tests and documentation. The first generated pagination calculation could round very large offsets. The [AI development log](docs/AI_USAGE.md) explains how the repository now calculates and preserves the exact value.
 
-[API reference](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md) · [Video walkthrough](docs/VIDEO_WALKTHROUGH.md)
+[API reference](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md) 
