@@ -2,6 +2,15 @@
 
 Use Node.js 24 for local builds and Vercel. The API uses Next.js Route Handlers on the Node.js runtime, with customer records stored in Supabase.
 
+## Current production deployment
+
+The public GitHub repository and Vercel Hobby deployment are live. Vercel built the audited source from Git commit `fce0f83` using the Next.js preset and Node.js 24. The deployed application uses the configured Supabase project.
+
+- [Public repository](https://github.com/nitin16112004/real-estate-leads-api)
+- [Production Leads API](https://real-estate-leads-api-beige.vercel.app/api/leads)
+- [Verified GitHub Actions run](https://github.com/nitin16112004/real-estate-leads-api/actions/runs/46844359659)
+- [Vercel production deployment](https://vercel.com/nitin-661d/real-estate-leads-api/8rYiBJT4yL4G5uMG1A5pnesmWHoX)
+
 ## 1. Configure Supabase
 
 ### Check whether the migration is needed
@@ -123,10 +132,10 @@ Copy the project URL from **Connect**. In **Settings → API Keys**, find the se
 
 ## 2. Push to GitHub
 
-After publication is authorized, create a public repository named `real-estate-leads-api`. Review `git status --short`, `git diff --cached`, `git log --oneline`, and the tracked paths. Confirm the clean build, then check Git history for credentials and verify that `.env.local`, the assessment PDF, and private submission files are ignored. Copy the new repository’s Git URL and replace the placeholder in these commands.
+The public repository is `nitin16112004/real-estate-leads-api` and its production source is on `main`. Before a future push, review `git status --short`, `git diff --cached`, `git log --oneline`, and the tracked paths. Confirm the clean build, then check Git history for credentials and verify that `.env.local`, the assessment PDF, and private submission files are ignored. If a checkout needs its remote configured, use the verified repository URL below.
 
 ```sh
-git remote add origin https://github.com/YOUR_ACCOUNT/real-estate-leads-api.git
+git remote add origin https://github.com/nitin16112004/real-estate-leads-api.git
 git push -u origin HEAD:main
 ```
 
@@ -134,14 +143,16 @@ Check that the repository opens in a signed-out browser and review the **Actions
 
 ## 3. Deploy to Vercel
 
-1. After deployment is authorized and the Supabase catalog checks pass, select **Add New → Project** in Vercel and import the GitHub repository. Use the **Next.js** preset and the repository root.
-2. Add the three application variables above to **Production** before deploying. Keep the credential variables server-only and use a separate data store and credentials for Preview if needed. Set Node.js to **24.x** under project build settings if needed.
-3. Deploy and copy the public production domain from the project. Use the production domain for the review link. A generated deployment URL can be protected even when the production domain is public.
-4. Open the public production URL without a Vercel session. An unauthenticated request to `/api/leads` should return an API JSON `401`. This confirms the request reached the application and the assessment key controls access. See [Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github), [environment variables](https://vercel.com/docs/environment-variables), and [deployment protection](https://vercel.com/docs/deployment-protection).
+The current production deployment is managed through Vercel CLI. The uploaded source came from `git archive`, which limits the upload to tracked files.
+
+1. Select the existing `real-estate-leads-api` project in the personal Hobby workspace. Confirm the Next.js preset and Node.js 24.x.
+2. Set the three application variables listed above in the **Production** environment. Keep them in Vercel environment settings and provide secret values through the dashboard or standard input. The publishable key used by the hosted database tests is local test configuration.
+3. For a future release, stage an archive of the audited Git revision, link that directory to the existing Vercel project, and run `vercel deploy --prod`.
+4. Open the production alias in a signed-out browser. An unauthenticated request to `/api/leads` should return the application's JSON `401`. Use the public production alias for reviewers. [Vercel CLI deployment](https://vercel.com/docs/projects/deploy-from-cli) · [Vercel environment variables](https://vercel.com/docs/environment-variables)
 
 ## 4. Verify the live API
 
-Use the [Postman collection](../postman/leads-api.postman_collection.json). Set `base_url` to the production origin with no trailing slash and set `api_key` in a private local environment. Run the sequence with a fresh fictional 555-01xx Canadian number and record the ID and normalized phone returned by the create request.
+Import the [Postman collection](../postman/leads-api.postman_collection.json) and select the [Vercel production environment](../postman/vercel-production.postman_environment.json). It sets the verified origin. Fill in `api_key` as a private local value. Run the sequence with a fresh fictional 555-01xx Canadian number and record the ID and normalized phone returned by the create request.
 
 - Create returns `201` with a `Location` header and a normalized Canadian number.
 - List, filtering and paging return `200` and matching totals.

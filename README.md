@@ -2,6 +2,8 @@
 
 A REST API that gives a Greater Toronto Area real estate team one place to collect leads, track their status, and keep follow-up notes. It uses Next.js App Router, TypeScript, Supabase PostgreSQL, Zod, libphonenumber-js and Vitest on Node.js 24.
 
+The production API requires `x-api-key`. [Live API](https://real-estate-leads-api-beige.vercel.app/api/leads) · [Public GitHub repository](https://github.com/nitin16112004/real-estate-leads-api)
+
 ## Run locally
 
 1. Run `npm ci` with Node.js 24 installed.
@@ -33,6 +35,12 @@ For this example the first request returns `201` with a `Location` header. The o
 | GET `/api/leads/:id`   | `{"success":true,"data":{"name":"Morgan Lee","source":"website","status":"new","notes":[]}}`                                                                                |
 | PATCH `/api/leads/:id` | `{"success":true,"data":{"status":"contacted","notes":[{"id":"5be735e6-4605-43c8-ad7a-92c2c435ed82","text":"Left a voicemail.","created_at":"2026-12-01T12:05:00.000Z"}]}}` |
 
+For Postman, import the collection and select the production environment when testing the live API. Enter the API key as the local value of the secure `api_key` variable. [Postman collection](postman/leads-api.postman_collection.json) · [Production environment](postman/vercel-production.postman_environment.json)
+
+## Verification
+
+119 automated tests passed across the local and hosted Supabase suites. All four endpoints passed 23 production HTTP assertions in total. GitHub Actions passed for the initial release. [Test results](docs/TESTING.md) · [CI run](https://github.com/nitin16112004/real-estate-leads-api/actions/runs/46844359659)
+
 ## Decisions
 
 - Canadian numbers are validated against numbering metadata and stored in E.164. PostgreSQL makes the normalized phone unique and a repeat submission returns `409` even under concurrent writes. Two people sharing a number are treated as one lead for this assessment.
@@ -41,4 +49,4 @@ For this example the first request returns `201` with a `Location` header. The o
 - Offset pagination gives clients simple page numbers and an exact filtered count. It sorts by creation time then ID, both descending. Cursor pagination would improve deep-page reads at larger scales. Per-agent authentication, distributed rate limiting, and a dedicated notes table are natural next steps.
 - OpenAI Codex assisted with implementation, tests and documentation. The first generated pagination calculation could round very large offsets. The [AI development log](docs/AI_USAGE.md) explains how the repository now calculates and preserves the exact value.
 
-[API reference](docs/API.md) · [Postman collection](postman/leads-api.postman_collection.json) · [Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md)
+[API reference](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md) · [Video walkthrough](docs/VIDEO_WALKTHROUGH.md)
