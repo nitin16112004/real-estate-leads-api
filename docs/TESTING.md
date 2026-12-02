@@ -13,13 +13,32 @@ npm run build
 
 GitHub Actions runs the lint, type, test and build checks for pushes and pull requests. Unit tests cover API key comparison, schemas, and Canadian phone normalization. Route integration tests exercise the actual handlers with controlled repository dependencies, including authentication before database access, validation failures, response codes, errors, filters, pagination and updates.
 
-## Dedicated Supabase tests
+## Hosted Supabase tests
 
-1. Create a separate Supabase test project and apply [the migration](../supabase/migrations/001_initial_schema.sql).
-2. Export `TEST_SUPABASE_URL`, `TEST_SUPABASE_SERVICE_ROLE_KEY`, `TEST_SUPABASE_PUBLISHABLE_KEY`, and `TEST_SUPABASE_DEDICATED=true` in the shell where you run Vitest. Use the test project’s API URL, secret key and publishable key. The flag confirms that this is a dedicated project.
-3. Run `npm run test:db`. The suite creates fictional test records and cleans up only records created by the suite.
+Apply [the migration](../supabase/migrations/001_initial_schema.sql) before running the seven hosted cases. Choose one mode.
 
-The dedicated suite exercises actual database constraints, permissions and concurrent operations. Use a dedicated test project so fixture data and cleanup cannot affect any deployed or shared leads.
+### Use the configured application project
+
+In `.env.local`, set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the application project values. Add that project's publishable key as `SUPABASE_PUBLISHABLE_KEY` for the direct public access test. Keep the key in local configuration. The app uses only the three variables listed in [.env.example](../.env.example).
+
+In PowerShell, opt in for the current run:
+
+```powershell
+$env:TEST_SUPABASE_ISOLATED = 'true'
+try {
+  npm.cmd run test:db
+} finally {
+  Remove-Item Env:TEST_SUPABASE_ISOLATED
+}
+```
+
+Each suite run gives its fictional leads a random marker. Cleanup selects fixture IDs by that marker and deletes only those IDs with the same marker. Run this mode during a quiet window so unrelated writes do not change filtered counts between requests.
+
+### Use a separate test project
+
+Create a separate Supabase project and apply the migration there. Set `TEST_SUPABASE_URL`, `TEST_SUPABASE_SERVICE_ROLE_KEY`, `TEST_SUPABASE_PUBLISHABLE_KEY`, and `TEST_SUPABASE_DEDICATED=true` in the test process, then run `npm run test:db`. This mode verifies that the application and test project URLs differ.
+
+Without an opt-in, all hosted cases skip. With an opt-in but without a publishable key, the direct public access case skips. The other cases cover table constraints, exact pagination, duplicate creation, concurrency and rollback.
 
 ## Postman
 
@@ -29,12 +48,16 @@ Set `fixture_phone` to a fresh fictional `+141655501xx` number before repeating 
 
 ## Verification status
 
-| Check                                 | Result                                                                                                                                                                                                                                                                            |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Local unit and controlled integration | 111 tests passed in 10 files. V8 reported 88.48% line coverage and 75% branch coverage.                                                                                                                                                                                           |
-| Production HTTP smoke                 | 10 loopback checks passed against the built Next.js server, covering route authentication, validation, payload limits, method handling and cache headers.                                                                                                                         |
-| Native PostgreSQL 18.6                | Applied the migration in an isolated cluster. Verified constraints, table and RPC grants, rollback, idempotency, ordering and large integer offset conversion. Separate sessions confirmed real lock contention, conflict-safe inserts and preservation of both concurrent notes. |
-| Dedicated hosted Supabase             | Seven cases were discovered and skipped because dedicated project credentials were unavailable. The hosted PostgREST transport still needs verification.                                                                                                                          |
-| Live Vercel smoke                     | Pending production configuration and deployment.                                                                                                                                                                                                                                  |
+| Check                                  | Result                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local unit and controlled integration  | 112 passed in 10 files. Coverage was 88.48% lines, 88.70% statements, 75.26% branches, and 92% functions.                                                                                                                                                                                                                                          |
+| Hosted connection and API schema       | Supabase authenticated the server credential. The leads table, all 11 columns, both enums, and both RPCs matched the API schema and responded successfully. A request without a key received HTTP 401.                                                                                                                                             |
+| Hosted integration                     | 7 passed in the configured application project. The suite verified defaults, constraints, duplicate and note concurrency, rollback, exact pagination, and PostgreSQL permission errors for public table and RPC calls. It removed only the uniquely marked fixtures. A read-only check counted zero remaining hosted-suite or HTTP smoke fixtures. |
+| Production build and hosted HTTP smoke | Build passed. The local production server passed 22 HTTP assertions with hosted Supabase, including all four routes, missing and invalid keys, no-store headers, Canadian normalization, concurrent duplicates, atomic PATCH, simultaneous notes, and filtered pagination. The isolated smoke fixture was removed and cleanup was confirmed.       |
+| Lint and TypeScript                    | ESLint and strict TypeScript passed.                                                                                                                                                                                                                                                                                                               |
+| Credential exposure                    | The history scan found no configured credentials or common secret patterns. The production client and server artifacts contained no exact matches for the configured credentials.                                                                                                                                                                  |
+| Native PostgreSQL 18.6                 | Earlier isolated verification covered migration application, grants, rollback, idempotency, pagination, and separate-session lock contention.                                                                                                                                                                                                      |
+| Hosted catalog audit                   | The SQL Editor output matched the migration for 11 columns, both enums, eight validated constraints, five valid indexes, the enabled update trigger, RLS with zero lead policies, and effective table, column, and function grants.                                                                                                                |
+| Live Vercel smoke                      | Pending authorization and production deployment.                                                                                                                                                                                                                                                                                                   |
 
-The controlled suite verifies HTTP behavior against mocked dependencies. The native database verification exercises PostgreSQL itself. The dedicated Supabase suite covers the deployed data API, including its RPC serialization and permission behavior.
+The coverage figures include local unit and controlled integration tests. The hosted suite separately exercises the real Data API and PostgreSQL. See the [deployment guide](DEPLOYMENT.md) for the read-only catalog query.
